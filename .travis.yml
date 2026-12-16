@@ -1,16 +1,15 @@
 language: node_js
 
 node_js:
-  - node
-  - 8.0.0
-  - 9.0.0
-  - 10.0.0
-  
-sudo: false
+  - 22
+  - 20
+  - 18
+  - 16
+  - 14
 
 install:
   - npm install
-  
+
 after_script:
   - npm run coverage
 

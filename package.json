@@ -1,13 +1,13 @@
 {
   "name": "adonisjs-sse",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "An addon/plugin package to provide server-sent events functionality for AdonisJS 4.0+",
   "main": "index.js",
   "files": [
     "src",
     "config",
     "providers",
-    "instruction.js",
+    "instructions.js",
     "instructions.md",
     "index.js"
   ],
@@ -18,7 +18,7 @@
     "lint": "standard --fix",
     "pretest": "npm run lint",
     "test": "nyc node japaFile.js",
-    "test:win": "node ./node_modules/japa-cli/index.js",
+    "test:win": "node japaFile.js",
     "coverage": "nyc report --reporter=text-lcov | coveralls"
   },
   "keywords": [
@@ -42,20 +42,22 @@
   },
   "dependencies": {
     "@adonisjs/generic-exceptions": "^2.0.1",
-    "server-events-nodejs": "^0.2.1",
+    "server-events-nodejs": "^0.3.0",
     "uuid": "^3.3.0"
   },
   "devDependencies": {
+    "@adonisjs/ace": "^5.0.2",
+    "@adonisjs/fold": "^4.0.9",
+    "@adonisjs/framework": "^5.0.13",
+    "@adonisjs/sink": "^1.0.6",
+    "coveralls": "^3.0.2",
+    "debug": "^3.1.2",
+    "eventsource": "1.1.1",
     "japa": "^2.0.5",
     "japa-cli": "^1.0.1",
     "nyc": "^13.0.1",
     "semver": "^5.5.0",
-    "debug": "^3.1.2",
-    "coveralls": "^3.0.2",
-    "standard": "^12.0.1",
-    "@adonisjs/ace": "^5.0.2",
-    "@adonisjs/sink": "^1.0.6",
-    "@adonisjs/fold": "^4.0.9"
+    "standard": "^12.0.1"
   },
   "repository": {
     "type": "git",
@@ -64,5 +66,8 @@
   "bugs": {
     "url": "https://github.com/stitchng/adonis-sse/issues"
   },
-  "homepage": "https://github.com/stitchng/adonis-sse"
+  "homepage": "https://github.com/stitchng/adonis-sse",
+  "engines": {
+    "node": ">=12.0.0"
+  }
 }

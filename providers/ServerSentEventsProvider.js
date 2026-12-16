@@ -4,7 +4,7 @@ const { ServiceProvider } = require('@adonisjs/fold')
 
 class ServerSentEventsProvider extends ServiceProvider {
   /**
-   * Registers instance under `Adonis/Addon/Stream`
+   * Registers instance under `Adonis/Addon/EventStream`
    * namespace.
    *
    * @method _registerEventStream
@@ -19,7 +19,7 @@ class ServerSentEventsProvider extends ServiceProvider {
       const Logger = this.app.use('Logger')
       const EventStream = require('server-events-nodejs').EventStream
 
-      let Stream = require('../src/Stream/index.js')
+      const Stream = require('../src/Stream/index.js')
       return new Stream(EventStream, Logger, Config)
     })
 
@@ -30,19 +30,27 @@ class ServerSentEventsProvider extends ServiceProvider {
    * Registers instance under `Adonis/Src/EventSource`
    * namespace.
    *
+   * @NOTE: this is a singleton - it is the one broadcast channel that every
+   * connected SSE client listens on. It used to be a `bind()`, so each
+   * `use('Source')` returned a brand new source with no listeners and
+   * anything sent through it (from jobs, listeners, controllers) went nowhere.
+   *
    * @method _registerEventSource
    *
    * @return {void}
    *
    * @private
-   *
-   *
    */
-
   _registerEventSource () {
-    this.app.bind('Adonis/Src/EventSource', () => {
+    this.app.singleton('Adonis/Src/EventSource', () => {
       const Source = require('server-events-nodejs').Source
-      return new Source(require('uuid/v4'))
+      const source = new Source(require('uuid/v4'))
+
+      // @HINT: one listener per connected client; ssenode raises this as clients
+      // connect, so start from "unlimited" to avoid MaxListenersExceededWarning noise
+      source.setMaxListeners(0)
+
+      return source
     })
 
     this.app.alias('Adonis/Src/EventSource', 'Source')
@@ -59,8 +67,8 @@ class ServerSentEventsProvider extends ServiceProvider {
     this._registerEventStream()
     this._registerEventSource()
 
-    this.app.bind('Adonis/Middleware/EventSourceWatcher', (app) => {
-      let EventSourceWatcher = require('../src/Stream/Middleware/EventSourceWatcher.js')
+    this.app.bind('Adonis/Middleware/EventSourceWatcher', () => {
+      const EventSourceWatcher = require('../src/Stream/Middleware/EventSourceWatcher.js')
       return new EventSourceWatcher(this.app.use('Adonis/Addon/EventStream'))
     })
   }
@@ -74,35 +82,36 @@ class ServerSentEventsProvider extends ServiceProvider {
    */
   boot () {
     const HttpContext = this.app.use('Adonis/Src/HttpContext')
-    const source = this.app.use('Adonis/Src/EventSource')
+    const app = this.app
+
     /**
-     * Adding getter to the HTTP context. Please note the queue
-     * instance...
+     * `ctx.source` is the shared broadcast source for every HTTP method,
+     * so e.g. a POST handler can push an event to all connected SSE clients.
+     *
+     * @NOTE: it used to be a no-op `{ send () {} }` for non-GET requests,
+     * which silently broke the documented `Route.post(...)` example.
      */
-    HttpContext.getter('source', function () { // A NEW SOURCE INSTANCE ON EVERY REQUEST [HTTP]
-      if (this.request.method().toLowerCase() === 'get') {
-        return source
-      } else {
-        return { send: function () {} }
-      }
+    HttpContext.getter('source', function () {
+      return app.use('Adonis/Src/EventSource')
     }, true)
 
     /**
-     * Since Websocket is optional, we need to wrap the use
-     * statement inside a try/catch and if user is using
-     * websocket connection, we will initiate sessions
-     * for them
+     * Websocket is optional, so wrap the lookup in a try/catch.
+     * Websocket handlers get the same broadcast source.
      */
+    let WsContext = null
+
     try {
-      const WsContext = this.app.use('Adonis/Addons/WsContext')
-      WsContext.getter('source', function () { // A NEW SOURCE INSTANCE ON EVERY REQUEST [WS]
-        if ((this.request.header('Accept', '')).indexOf('text/event-stream') > -1) {
-          return source
-        } else {
-          return { send: function () {} }
-        }
+      WsContext = this.app.use('Adonis/Addons/WsContext')
+    } catch (error) {
+      WsContext = null
+    }
+
+    if (WsContext && typeof WsContext.getter === 'function') {
+      WsContext.getter('source', function () {
+        return app.use('Adonis/Src/EventSource')
       }, true)
-    } catch (error) {}
+    }
   }
 }
 
